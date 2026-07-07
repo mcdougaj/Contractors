@@ -1,0 +1,24 @@
+[
+  {
+    "id": "reindex-on-change",
+    "name": "Rebuild brain index after content changes",
+    "trigger": "manual / every Claude session start (see CLAUDE.md)",
+    "command": "node brain/scan.js --if-stale",
+    "purpose": "Keeps the reference map current so retrieval never scores against stale offsets",
+    "status": "active",
+    "created": "2026-07-07",
+    "lastReviewed": "2026-07-07",
+    "retireWhen": "the workspace stops changing, or indexing moves to a git hook / CI step"
+  },
+  {
+    "id": "quarterly-trust-audit",
+    "name": "Quarterly application & routine audit",
+    "trigger": "manual, quarterly (next due 2026-10-07)",
+    "command": "review brain/applications.json risk/lastReviewed fields and this file; retire anything unrecognized or unused",
+    "purpose": "Trust maintenance: drop connections that no longer justify their permissions, retire forgotten automations",
+    "status": "active",
+    "created": "2026-07-07",
+    "lastReviewed": "2026-07-07",
+    "retireWhen": "never — this is the audit itself"
+  }
+]

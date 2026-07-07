@@ -1,0 +1,54 @@
+[
+  {
+    "id": "google-sheet-site-config",
+    "name": "Google Sheets — Site Config",
+    "kind": "data-source",
+    "endpoint": "https://docs.google.com/spreadsheets/d/1aAuhdsFwVRXN439THZUNae53pzxPKGNiNFKiv95_uU8/gviz/tq?tqx=out:csv&sheet=Site%20Config",
+    "access": "read-only public CSV export (gviz)",
+    "permissions": "none granted to the app; sheet must remain link-readable",
+    "risk": "low — read-only, but sheet contents are public to anyone with the ID",
+    "usedBy": ["index.html", "qr-codes.html"],
+    "purpose": "Dynamic list of job sites (names, codes) for check-in pages and QR generation",
+    "lastReviewed": "2026-07-07",
+    "reviewEveryDays": 90
+  },
+  {
+    "id": "n8n-contractor-checkin",
+    "name": "n8n Webhook — Contractor Check-In",
+    "kind": "webhook",
+    "endpoint": "https://mcdou.app.n8n.cloud/webhook/contractor-checkin",
+    "access": "write — receives completed check-in submissions",
+    "permissions": "unauthenticated POST; n8n workflow decides downstream storage",
+    "risk": "medium — endpoint is public; anyone with the URL can post fake check-ins",
+    "usedBy": ["index.html"],
+    "purpose": "Records contractor check-in completions (identity, training acknowledgments)",
+    "lastReviewed": "2026-07-07",
+    "reviewEveryDays": 90
+  },
+  {
+    "id": "n8n-contractor-lookup",
+    "name": "n8n Webhook — Contractor Lookup",
+    "kind": "webhook",
+    "endpoint": "https://mcdou.app.n8n.cloud/webhook/contractor-lookup",
+    "access": "read — returns prior check-in history for a contractor",
+    "permissions": "unauthenticated POST; exposes returning-contractor status",
+    "risk": "medium — could leak contractor visit history if the URL is discovered",
+    "usedBy": ["index.html"],
+    "purpose": "Feeds the 5-case decision engine for returning contractors",
+    "lastReviewed": "2026-07-07",
+    "reviewEveryDays": 90
+  },
+  {
+    "id": "github-repo",
+    "name": "GitHub — mcdougaj/Contractors",
+    "kind": "hosting",
+    "endpoint": "https://github.com/mcdougaj/Contractors",
+    "access": "read/write via Claude Code sessions",
+    "permissions": "repo-scoped GitHub App",
+    "risk": "low",
+    "usedBy": ["*"],
+    "purpose": "Source of truth for the site and this second-brain system",
+    "lastReviewed": "2026-07-07",
+    "reviewEveryDays": 180
+  }
+]

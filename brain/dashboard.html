@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Second Brain — Contractors</title>
+<style>
+  :root {
+    --surface: #fcfcfb; --card: #ffffff; --border: #e4e3df;
+    --text: #0b0b0b; --text-2: #52514e; --text-3: #8a8880;
+    --apps: #2a78d6; --routines: #eda100; --memory: #008300; --skills: #4a3aa7;
+    --warn-bg: #fdf3e0; --warn-fg: #7a5200;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --surface: #1a1a19; --card: #232322; --border: #3a3936;
+      --text: #ffffff; --text-2: #c3c2b7; --text-3: #8a8880;
+      --apps: #3987e5; --routines: #c98500; --memory: #008300; --skills: #9085e9;
+      --warn-bg: #3a2f14; --warn-fg: #f0c268;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: var(--surface); color: var(--text); line-height: 1.5;
+    padding: 24px; max-width: 1100px; margin: 0 auto;
+  }
+  header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px; margin-bottom: 20px; }
+  h1 { font-size: 1.4rem; }
+  .meta { color: var(--text-3); font-size: 0.8rem; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 20px; }
+  .tile { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+  .tile .num { font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .tile .lbl { font-size: 0.75rem; color: var(--text-2); }
+  .search { margin-bottom: 20px; }
+  .search input {
+    width: 100%; padding: 12px 14px; font-size: 1rem; border-radius: 10px;
+    border: 2px solid var(--border); background: var(--card); color: var(--text);
+  }
+  .search input:focus { outline: none; border-color: var(--apps); }
+  #results { margin-top: 8px; }
+  .hit { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; margin-bottom: 6px; display: flex; gap: 10px; align-items: baseline; }
+  .hit .score { font-variant-numeric: tabular-nums; color: var(--text-3); font-size: 0.8rem; min-width: 3em; text-align: right; }
+  .hit .loc { font-family: ui-monospace, monospace; font-size: 0.85rem; color: var(--text-2); }
+  .hit .ttl { font-weight: 600; }
+  .pillars { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+  .pillar { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px; border-top: 4px solid var(--pc); }
+  .pillar h2 { font-size: 0.95rem; display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--pc); flex: none; }
+  .count { margin-left: auto; color: var(--text-3); font-size: 0.8rem; font-weight: 400; }
+  .node { border: 1px solid var(--border); border-left: 3px solid var(--pc); border-radius: 6px; padding: 7px 10px; margin-bottom: 6px; font-size: 0.85rem; }
+  .node .name { font-weight: 600; }
+  .node .sub { color: var(--text-2); font-size: 0.78rem; }
+  .badge { display: inline-block; background: var(--warn-bg); color: var(--warn-fg); border-radius: 4px; padding: 1px 6px; font-size: 0.72rem; font-weight: 600; }
+  footer { margin-top: 24px; color: var(--text-3); font-size: 0.75rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Second Brain — Contractors</h1>
+  <span class="meta" id="loadtime"></span>
+  <span class="meta" id="generated"></span>
+</header>
+
+<div class="tiles" id="tiles"></div>
+
+<div class="search">
+  <input id="q" type="search" placeholder="Search the brain — e.g. “evacuation map”, “webhook”, “spanish toggle”" autocomplete="off">
+  <div id="results"></div>
+</div>
+
+<div class="pillars">
+  <section class="pillar" style="--pc: var(--apps)"><h2><span class="dot"></span>Applications<span class="count" id="c-apps"></span></h2><div id="p-apps"></div></section>
+  <section class="pillar" style="--pc: var(--routines)"><h2><span class="dot"></span>Routines<span class="count" id="c-routines"></span></h2><div id="p-routines"></div></section>
+  <section class="pillar" style="--pc: var(--memory)"><h2><span class="dot"></span>Memory<span class="count" id="c-memory"></span></h2><div id="p-memory"></div></section>
+  <section class="pillar" style="--pc: var(--skills)"><h2><span class="dot"></span>Skills<span class="count" id="c-skills"></span></h2><div id="p-skills"></div></section>
+</div>
+
+<footer>Self-contained — no network requests. Rebuild data with <code>node brain/scan.js</code>. Retrieval: <code>node brain/brain.js "query"</code>.</footer>
+
+<script src="dashboard-data.js"></script>
+<script>
+'use strict';
+const D = window.BRAIN_DATA || { index: { files: [] }, applications: [], routines: [], skills: [] };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// --- tokenizer + scorer: mirror of brain/lib.js (keep in sync) ---
+const STOPWORDS = new Set(('a an and are as at be been but by can could did do does for from had has have how i if in into is it its me my no not of on or our so than that the their them then there these they this to up us was we were what when where which who why will with would you your please show find tell give get need want know about el la los las un una unos unas y o de del al en es son fue para por con sin que se su sus lo le les mi como cuando donde quien cual esta este estos estas hay muy mas pero si ya').split(/\s+/));
+const tokenize = t => String(t).toLowerCase().split(/[^a-z0-9áéíóúñü]+/i)
+  .filter(x => x.length > 2 && !STOPWORDS.has(x))
+  .map(x => (x.length > 4 && x.endsWith('s') && !x.endsWith('ss')) ? x.slice(0, -1) : x);
+function score(qs, { title = '', path = '', keywords = {} }) {
+  const tt = new Set(tokenize(title)), pt = new Set(tokenize(path));
+  const kw = Object.entries(keywords);
+  let s = 0;
+  for (const q of qs) {
+    if (tt.has(q)) s += 8;
+    if (pt.has(q)) s += 5;
+    if (keywords[q]) s += keywords[q];
+    else for (const [k, w] of kw) { if (k.startsWith(q) || q.startsWith(k)) { s += w / 2; break; } }
+  }
+  return s;
+}
+
+// --- stat tiles ---
+const files = D.index.files;
+const nSections = files.reduce((n, f) => n + f.sections.length, 0);
+const wsBytes = files.reduce((n, f) => n + f.bytes, 0);
+const idxTokens = Math.ceil(JSON.stringify(D.index).length / 4);
+document.getElementById('tiles').innerHTML = [
+  [files.length, 'files indexed'],
+  [nSections, 'sections'],
+  ['~' + Math.ceil(wsBytes / 4 / 1000) + 'k', 'workspace tokens'],
+  ['~' + Math.ceil(idxTokens / 1000) + 'k', 'index tokens'],
+  ['~2k', 'max tokens / query'],
+].map(([n, l]) => `<div class="tile"><div class="num">${n}</div><div class="lbl">${l}</div></div>`).join('');
+document.getElementById('generated').textContent = 'index built ' + (D.index.generatedAt || '').replace('T', ' ').slice(0, 16);
+
+// --- pillars ---
+const today = new Date();
+const reviewDue = a => a.lastReviewed && a.reviewEveryDays &&
+  (today - new Date(a.lastReviewed)) / 864e5 > a.reviewEveryDays;
+const node = (name, sub, warn) =>
+  `<div class="node"><div class="name">${esc(name)} ${warn ? `<span class="badge">⚠ ${esc(warn)}</span>` : ''}</div><div class="sub">${esc(sub)}</div></div>`;
+
+const apps = D.applications, routines = D.routines, skills = D.skills;
+const memoryFiles = files.filter(f => f.path.startsWith('memory/') || f.path === 'CLAUDE.md');
+document.getElementById('p-apps').innerHTML = apps.map(a =>
+  node(a.name, `${a.kind} · ${a.access} · risk: ${(a.risk || '').split('—')[0].trim()}`, reviewDue(a) ? 'review due' : '')).join('');
+document.getElementById('p-routines').innerHTML = routines.map(r =>
+  node(r.name, `${r.trigger} · ${r.status}`, reviewDue(r) ? 'review due' : '')).join('');
+document.getElementById('p-memory').innerHTML = memoryFiles.map(f =>
+  node(f.title, `${f.path} · ${f.sections.length} sections`)).join('');
+document.getElementById('p-skills').innerHTML = skills.map(s =>
+  node('/' + s.name, s.description.length > 90 ? s.description.slice(0, 90).replace(/\s+\S*$/, '') + '…' : s.description)).join('');
+for (const [id, n] of [['apps', apps.length], ['routines', routines.length], ['memory', memoryFiles.length], ['skills', skills.length]])
+  document.getElementById('c-' + id).textContent = n;
+
+// --- search (same scoring as brain.js, run client-side) ---
+document.getElementById('q').addEventListener('input', e => {
+  const qs = tokenize(e.target.value);
+  const out = document.getElementById('results');
+  if (qs.length === 0) { out.innerHTML = ''; return; }
+  const ranked = [];
+  for (const f of files) {
+    const fs = score(qs, f);
+    for (const sec of f.sections) {
+      const s = score(qs, { title: sec.title, path: f.path, keywords: sec.keywords });
+      if (s + fs > 0) ranked.push({ f, sec, s: s + fs * 0.5 });
+    }
+    if (f.sections.length === 0 && fs > 0) ranked.push({ f, sec: null, s: fs });
+  }
+  ranked.sort((a, b) => b.s - a.s);
+  out.innerHTML = ranked.slice(0, 8).map(r =>
+    `<div class="hit"><span class="score">${r.s.toFixed(1)}</span><span class="loc">${esc(r.f.path)}:${r.sec ? r.sec.line : 1}</span><span class="ttl">${esc(r.sec ? r.sec.title : r.f.title)}</span></div>`
+  ).join('') || '<div class="hit"><span class="ttl">no match</span></div>';
+});
+
+// --- performance goal: page must load < 10s; report actual ---
+window.addEventListener('load', () => {
+  const ms = performance.now();
+  document.getElementById('loadtime').textContent = `loaded in ${ms < 1000 ? ms.toFixed(0) + 'ms' : (ms / 1000).toFixed(1) + 's'} (goal <10s)`;
+});
+</script>
+</body>
+</html>
